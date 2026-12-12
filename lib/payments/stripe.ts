@@ -7,8 +7,32 @@ import {
   updateTeamSubscription
 } from '@/lib/db/queries';
 
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2025-04-30.basil'
+let stripeInstance: Stripe | undefined;
+
+function getStripeSecretKey() {
+  const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+
+  if (!stripeSecretKey) {
+    throw new Error('STRIPE_SECRET_KEY environment variable is not set');
+  }
+
+  return stripeSecretKey;
+}
+
+function getStripe() {
+  if (!stripeInstance) {
+    stripeInstance = new Stripe(getStripeSecretKey(), {
+      apiVersion: '2026-11-18.endive'
+    });
+  }
+
+  return stripeInstance;
+}
+
+export const stripe = new Proxy({} as Stripe, {
+  get(_target, prop, receiver) {
+    return Reflect.get(getStripe(), prop, receiver);
+  }
 });
 
 export async function createCheckoutSession({
@@ -25,7 +49,6 @@ export async function createCheckoutSession({
   }
 
   const session = await stripe.checkout.sessions.create({
-    payment_method_types: ['card'],
     line_items: [
       {
         price: priceId,

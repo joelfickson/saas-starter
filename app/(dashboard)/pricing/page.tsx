@@ -1,12 +1,14 @@
 import { checkoutAction } from '@/lib/payments/actions';
 import { Check } from 'lucide-react';
 import { getStripePrices, getStripeProducts } from '@/lib/payments/stripe';
+import { connection } from 'next/server';
 import { SubmitButton } from './submit-button';
 
-// Prices are fresh for one hour max
-export const revalidate = 3600;
+export const instant = false;
 
 export default async function PricingPage() {
+  await connection();
+
   const [prices, products] = await Promise.all([
     getStripePrices(),
     getStripeProducts(),
