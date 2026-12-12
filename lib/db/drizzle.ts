@@ -5,9 +5,43 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-if (!process.env.POSTGRES_URL) {
-  throw new Error('POSTGRES_URL environment variable is not set');
+let clientInstance: ReturnType<typeof postgres> | undefined;
+let dbInstance: ReturnType<typeof drizzle<typeof schema>> | undefined;
+
+function getPostgresUrl() {
+  const postgresUrl = process.env.POSTGRES_URL;
+
+  if (!postgresUrl) {
+    throw new Error('POSTGRES_URL environment variable is not set');
+  }
+
+  return postgresUrl;
 }
 
-export const client = postgres(process.env.POSTGRES_URL);
-export const db = drizzle(client, { schema });
+function getClient() {
+  if (!clientInstance) {
+    clientInstance = postgres(getPostgresUrl());
+  }
+
+  return clientInstance;
+}
+
+function getDb() {
+  if (!dbInstance) {
+    dbInstance = drizzle(getClient(), { schema });
+  }
+
+  return dbInstance;
+}
+
+export const client = new Proxy({} as ReturnType<typeof postgres>, {
+  get(_target, prop, receiver) {
+    return Reflect.get(getClient(), prop, receiver);
+  }
+});
+
+export const db = new Proxy({} as ReturnType<typeof drizzle<typeof schema>>, {
+  get(_target, prop, receiver) {
+    return Reflect.get(getDb(), prop, receiver);
+  }
+});
